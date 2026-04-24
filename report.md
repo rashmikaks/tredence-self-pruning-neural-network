@@ -1,14 +1,15 @@
-# Self-Pruning Neural Network for CIFAR-10  
+# Self-Pruning Neural Network for CIFAR-10
+
 **Tredence AI Engineer Case Study**  
-**Candidate:** Rashmika K S
+**Candidate:** Rashmika K S  
 
 ---
 
 # 1. Overview
 
-The objective of this case study was to build a feed-forward neural network that can **learn to prune itself during training**.
+The objective of this case study was to build a feed-forward neural network that can learn to prune itself during training.
 
-Instead of removing weights after training, each connection in the network was assigned a learnable gate parameter. During training, the model learned which connections were less useful and gradually suppressed them.
+Instead of removing weights after training, each connection was assigned a learnable gate parameter. During optimization, the model learned which connections were less useful and gradually suppressed them.
 
 This was implemented using a custom `PrunableLinear` layer where each weight is multiplied by a learnable sigmoid gate.
 
@@ -18,91 +19,91 @@ This was implemented using a custom `PrunableLinear` layer where each weight is 
 
 ## Custom Prunable Layer
 
-For every weight \( w_{ij} \), a learnable gate score \( g_{ij} \) was introduced.
+For every weight (w_{ij}), a learnable gate score (g_{ij}) was introduced.
 
-The effective gate value was computed using sigmoid:
+Gate values were computed using the sigmoid function:
 
-L = σ(g)
+gates = σ(G)
 
-The pruned weight becomes:
+Pruned weights:
 
-W_pruned = W × σ(G)
+W_pruned = W ⊙ gates
 
-This allows gradients to flow through both:
+(where ⊙ denotes element-wise multiplication)
 
-- weight parameters
-- gate parameters
-
-during backpropagation.
+This keeps the layer fully differentiable so gradients flow through both weight and gate parameters.
 
 ---
 
 ## Loss Function
 
-The total training loss used was:
+The total loss used during training was:
 
 Loss = CrossEntropyLoss + λ × SparsityLoss
 
 Where:
 
-- **CrossEntropyLoss** optimizes classification accuracy
-- **SparsityLoss** penalizes active gates
+* CrossEntropyLoss improves classification accuracy  
+* SparsityLoss penalizes active gates  
 
-The sparsity term was implemented as the average L1 penalty over gate values.
+The sparsity term uses an L1-style penalty over gate activations:
 
-This encourages gates to move toward zero, reducing unnecessary connections.
+SparsityLoss = sum of all gate values across layers
+
+This encourages many gates to move close to zero.
+
+The sparsity loss is scaled during implementation to balance its magnitude relative to the classification loss.
 
 ---
 
 # 3. Why L1 Penalty Encourages Sparsity
 
-L1 regularization adds a cost proportional to the magnitude of gate values.
+L1 regularization adds a linear penalty to gate magnitudes.
 
-Unlike L2 regularization, L1 tends to push many parameters exactly or close to zero.
+Unlike L2 regularization, L1 tends to drive many parameters exactly or near zero. Since gate values determine whether connections remain active, minimizing this penalty encourages the model to deactivate weak or redundant connections.
 
-Since gate values directly control whether a connection remains active, minimizing the L1 penalty encourages the network to deactivate weak or redundant connections.
-
-As a result, the model becomes smaller and more efficient.
+This results in a smaller and more efficient network.
 
 ---
 
 # 4. Experimental Setup
 
-- Dataset: CIFAR-10  
-- Framework: PyTorch  
-- Model Type: Feed-forward Neural Network  
-- Training Epochs: 15  
-- Optimizer: Adam  
-- Batch Size: 128  
+* Dataset: CIFAR-10  
+* Framework: PyTorch  
+* Model Type: Feed-forward Neural Network  
+* Training Epochs: 15  
+* Optimizer: Adam  
+* Batch Size: 128  
 
-Three values of λ were tested to study the sparsity–accuracy trade-off:
+A feed-forward architecture was used to isolate and evaluate the pruning mechanism without additional complexity from convolutional layers.
 
-- Low regularization: 2.0  
-- Medium regularization: 5.0  
-- High regularization: 10.0  
+Three λ values were tested:
+
+* Low regularization: 0.1  
+* Medium regularization: 0.5  
+* High regularization: 1.0  
 
 ---
 
 # 5. Results
 
 | Lambda | Test Accuracy (%) | Sparsity Level (%) |
-|--------|-------------------|--------------------|
-| 2.0    | 55.57             | 0.66               |
-| 5.0    | 56.00             | 1.50               |
-| 10.0   | 56.17             | 9.09               |
+| ------ | ----------------- | ------------------ |
+| 0.1    | 56.59             | 74.41              |
+| 0.5    | 55.41             | 98.57              |
+| 1.0    | 54.69             | 99.68              |
 
 ---
 
 # 6. Analysis
 
-The experiments show that increasing λ increased network sparsity consistently.
+Increasing λ consistently increased sparsity.
 
-- At λ = 2.0, only a small portion of weights were pruned.
-- At λ = 10.0, over 9% of connections were effectively pruned.
+* At λ = 0.1, the network removed many weak connections while preserving the best accuracy.  
+* At λ = 0.5, almost all unnecessary weights were pruned with only a small accuracy drop.  
+* At λ = 1.0, the network became extremely sparse while still maintaining reasonable classification performance.  
 
-Interestingly, test accuracy remained stable and slightly improved as sparsity increased.
-
-This suggests that moderate pruning helped remove redundant connections and improved generalization.
+This demonstrates the expected sparsity–accuracy tradeoff.
 
 ---
 
@@ -110,18 +111,23 @@ This suggests that moderate pruning helped remove redundant connections and impr
 
 The histogram of final gate values showed:
 
-- a large concentration of gates near zero  
-- a smaller group of higher-valued gates that remained active
+* a large spike near zero  
+* a smaller cluster of higher gate values that remained active  
 
-This indicates that the model successfully learned to separate important and unimportant connections.
+This indicates successful separation between useful and unimportant connections.
+
+A threshold of 0.035 was used to determine whether a gate is considered pruned when calculating sparsity.
 
 Saved plot:
+
 outputs/plots/gate_distribution.png
+
+---
 
 # 8. Conclusion
 
 This project successfully implemented a self-pruning neural network that learns sparse connectivity during training.
 
-The experiments demonstrated that increasing sparsity regularization increased the number of suppressed connections while maintaining competitive classification accuracy.
+The final experiments demonstrated that stronger sparsity regularization significantly increased pruning while maintaining competitive test accuracy.
 
-Overall, the case study shows how learnable gates and L1 regularization can be used to build more efficient neural networks without requiring a separate post-training pruning step.
+Overall, learnable gates with L1 regularization provide an effective method for dynamic neural network compression without requiring a separate post-training pruning step.

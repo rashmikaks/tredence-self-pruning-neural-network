@@ -65,7 +65,7 @@ class PrunableLinear(nn.Module):
         # Zero bias
         nn.init.zeros_(self.bias)
 
-        # Start gates near 1 after sigmoid
+        # Start gates at 0.5 (neutral initialization)
         nn.init.constant_(self.gate_scores, 0.0)
 
     def forward(self, x):
@@ -107,7 +107,7 @@ class SelfPruningNet(nn.Module):
         loss = 0
 
         for layer in [self.fc1, self.fc2, self.fc3]:
-            loss += layer.get_gates().mean()
+            loss += layer.get_gates().sum() / 1000
 
         return loss
 
@@ -239,7 +239,7 @@ def plot_gate_distribution(model, save_path):
 # Main Execution
 if __name__ == "__main__":
 
-    lambda_values = [2.0, 5.0, 10.0]
+    lambda_values = [0.1, 0.5, 1.0]
 
     results = []
     best_model = None
